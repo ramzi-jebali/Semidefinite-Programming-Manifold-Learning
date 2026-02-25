@@ -56,13 +56,13 @@ with open('Distance_matrices.pkl', 'rb') as f:
 # D is the distance matrix for the curve with 100 points.
 
 Xproto = solve_SDP(Dproto)
-print("\n\n 5 largest eigenvalues of Xproto:", np.linalg.eigh(Xproto)[0][-5:][::-1]) # print the 5 largest eigenvalues
+post_and_plot(Xproto)
 
 X60 = solve_SDP(D60)
-print("\n\n 5 largest eigenvalues of X60:", np.linalg.eigh(X60)[0][-5:][::-1]) # print the 5 largest eigenvalues
+post_and_plot(X60)
 
 X30 = solve_SDP(D30)
-print("\n\n 5 largest eigenvalues of X30:", np.linalg.eigh(X30)[0][-5:][::-1]) # print the 5 largest eigenvalues
+post_and_plot(X30)
 
 def solve_SDP_Bernoulli_sparsification(D, p):
     n = len(D)
@@ -89,5 +89,17 @@ def solve_SDP_Bernoulli_sparsification(D, p):
     else:
         print("Problem solved. Optimal value f* = ", pb.value)
 
+    return X.value
+
+def solve_SDP_douglas_rachford(D, eps=1e-1, iter=100, maxiter = 100):
+    print("\nRunning Douglas-Rachford...")
+
+    n = len(D)
+    col_ones = np.ones((n,1))
+
+    X = cp.Variable((n,n), symmetric=True) 
+    Z = cp.zeros((n,n))            
+
+    
     return X.value
 
