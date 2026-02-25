@@ -53,10 +53,6 @@ def post_and_plot(X):
 with open('Distance_matrices.pkl', 'rb') as f:
     Dproto, D60, D30, D15, D = pickle.load(f)
 
-# Dproto is the distance matrix for the prototype curve, 
-# D60, D30, D15 are the distance matrices for the curves with 60, 30, 15 points respectively,
-# D is the distance matrix for the curve with 100 points.
-
 Xproto = solve_SDP(Dproto)
 post_and_plot(Xproto)
 
@@ -106,12 +102,11 @@ def solve_SDP_douglas_rachford(D, eps=1e-1, iter=100, maxiter = 100):
     return X.value
 
 
-#fit a sphere to X,Y, and Z data points
-# returns the radius and center points of
-# the best fit sphere
- 
+# fit a sphere to X,Y, and Z data points
+# returns the radius and center points of the best fit sphere.
+
 def sphereFit(spX,spY,spZ):
-# Assemble the A matrix
+    # assemble the A matrix
     spX = np.array(spX)
     spY = np.array(spY)
     spZ = np.array(spZ)
@@ -120,7 +115,7 @@ def sphereFit(spX,spY,spZ):
     A[:,1] = spY*2
     A[:,2] = spZ*2
     A[:,3] = 1
-    # Assemble the f matrix
+    # assemble the f matrix
     f = np.zeros((len(spX),1))
     f[:,0] = (spX*spX) + (spY*spY) + (spZ*spZ)
     C, residules, rank, singval = np.linalg.lstsq(A,f)
@@ -130,15 +125,11 @@ def sphereFit(spX,spY,spZ):
 
     return radius, C[0], C[1], C[2]
 
-
-
-
 rcParams['font.family'] = 'serif'
-# 3D plot of the
 
 correctX, correctY, correctZ = post_and_plot(Xproto)
-
 r, x0, y0, z0 = sphereFit(correctX,correctY,correctZ)
+
 u, v = np.mgrid[0:2*np.pi:20j, 0:np.pi:10j]
 x=np.cos(u)*np.sin(v)*r
 y=np.sin(u)*np.sin(v)*r
@@ -146,6 +137,7 @@ z=np.cos(v)*r
 x = x + x0
 y = y + y0
 z = z + z0
+
 # 3D plot of Sphere
 fig = plt.figure()
 ax = fig.add_subplot(111, projection='3d')
