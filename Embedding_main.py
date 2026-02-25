@@ -54,7 +54,7 @@ with open('Distance_matrices.pkl', 'rb') as f:
     Dproto, D60, D30, D15, D = pickle.load(f)
 
 Xproto = solve_SDP(Dproto)
-post_and_plot(Xproto)
+#post_and_plot(Xproto)
 
 # X60 = solve_SDP(D60)
 # post_and_plot(X60)

@@ -60,11 +60,31 @@ the embedding dimension $d$.
 
 \subsection*{Question 1: Solving the SDP and dimensionality}
 
+% Numerically, we observe a clear structural gap in the eigenvalue spectrum: 
+% exactly 3 eigenvalues are strictly and significantly positive, while the 
+% remaining $n-3$ eigenvalues are exceptionally small (restricted only by the 
+% solver's numerical precision limit, e.g., $\sim 10^{-7}$). Therefore, the 
+% minimal embedding dimension is exactly $d=3$. 
+
+% This result provides a definitive mathematical proof regarding the shape 
+% of the data: if the Earth were flat, or if it were a cylinder (which can 
+% be unrolled without metric distortion), the distances would perfectly embed 
+% in a 2-dimensional space, yielding exactly 2 non-zero eigenvalues ($d=2$). 
+% Because we strictly require $d=3$ to unfold the data while respecting the 
+% geographic distances, we can confidently conclude that the Earth is not flat.
+
 Numerically, we observe a clear structural gap in the eigenvalue spectrum: 
 exactly 3 eigenvalues are strictly and significantly positive, while the 
 remaining $n-3$ eigenvalues are exceptionally small (restricted only by the 
 solver's numerical precision limit, e.g., $\sim 10^{-7}$). Therefore, the 
-minimal embedding dimension is exactly $d=3$. 
+minimal embedding dimension is exactly $d=3$.
+
+More precisely, the matrix $X$ obtained from the SDP is a Gram matrix, 
+hence it can be factorized as $X = K^\top K$. Writing the spectral 
+decomposition $X = V \Lambda V^\top$ with $\Lambda = \mathrm{diag}(\lambda_1,\dots,\lambda_n)$, 
+we obtain $K = \Lambda^{1/2} V^\top$. The rows of $K$ therefore represent 
+the coordinates of the cities in Euclidean space. Since there are three 
+eigenvalues which are not close to zero, the points lie in a 3-dimensional subspace.
 
 This result provides a definitive mathematical proof regarding the shape 
 of the data: if the Earth were flat, or if it were a cylinder (which can 
