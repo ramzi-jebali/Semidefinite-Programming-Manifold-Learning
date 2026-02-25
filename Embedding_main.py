@@ -57,3 +57,37 @@ with open('Distance_matrices.pkl', 'rb') as f:
 
 Xproto = solve_SDP(Dproto)
 print("\n\n 5 largest eigenvalues of Xproto:", np.linalg.eigh(Xproto)[0][-5:][::-1]) # print the 5 largest eigenvalues
+
+X60 = solve_SDP(D60)
+print("\n\n 5 largest eigenvalues of X60:", np.linalg.eigh(X60)[0][-5:][::-1]) # print the 5 largest eigenvalues
+
+X30 = solve_SDP(D30)
+print("\n\n 5 largest eigenvalues of X30:", np.linalg.eigh(X30)[0][-5:][::-1]) # print the 5 largest eigenvalues
+
+def solve_SDP_Bernoulli_sparsification(D, p):
+    n = len(D)
+    col_ones = np.ones((n,1))
+
+    X = cp.Variable((n,n), symmetric=True) 
+    f = -cp.trace(X)
+    obj = cp.Minimize(f)
+
+    constraints = [
+        col_ones.T @ X @ col_ones == 0,
+        X >> 0
+    ]
+    for i in range(n):
+        for j in range(i):
+            if np.random.binomial(n=1, p=p) == 1:
+                constraints.append(X[i, i] + X[j, j] - 2 * X[i, j] == D[i, j])
+
+    pb = cp.Problem(obj, constraints)
+    pb.solve(verbose=True) # verbose=True to see the solver output (number of iterations, etc.)
+
+    if pb.status != cp.OPTIMAL:
+        print("Warning! Status:", pb.status)
+    else:
+        print("Problem solved. Optimal value f* = ", pb.value)
+
+    return X.value
+
