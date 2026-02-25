@@ -90,17 +90,8 @@ def solve_SDP_Bernoulli_sparsification(D, p):
     return X.value
 
 def solve_SDP_douglas_rachford(D, eps=1e-1, iter=100, maxiter = 100):
-    print("\nRunning Douglas-Rachford...")
-
-    n = len(D)
-    col_ones = np.ones((n,1))
-
-    X = cp.Variable((n,n), symmetric=True) 
-    Z = cp.zeros((n,n))            
-
-    
-    return X.value
-
+    print("\nRunning Douglas-Rachford...")    
+    return 0
 
 # fit a sphere to X,Y, and Z data points
 # returns the radius and center points of the best fit sphere.
@@ -138,7 +129,7 @@ x = x + x0
 y = y + y0
 z = z + z0
 
-# 3D plot of Sphere
+# 3D plot of sphere
 fig = plt.figure()
 ax = fig.add_subplot(111, projection='3d')
 ax.scatter(correctX, correctY, correctZ, zdir='z', s=20,
