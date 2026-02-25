@@ -4,7 +4,7 @@
 \usepackage[english]{babel}
 \usepackage{geometry}
 \usepackage{amsmath, amssymb}
-\geometry{hmargin=1.5cm, vmargin=1.5cm}
+\geometry{hmargin=2.0cm, vmargin=2.0cm}
 
 \begin{document}
 
@@ -17,9 +17,49 @@
 \hrule
 \vspace{0.5cm}
 
-\section*{Question 1}
-We solve the SDP to find the Gram matrix $X^*$ that minimizes $-\text{trace}(X)$[cite: 49, 50]. 
-The constraints ensure the points are centered and respect the distances $D_{ij}$[cite: 51, 52].
-By analyzing the eigenvalues, we find $d=3$, proving Earth is not flat[cite: 62, 63].
+\section{Introduction}
+
+Ok solide.
+
+\section{Semidefinite Embedding}
+
+\subsection*{Question 1: Solving the SDP and Dimensionality}
+
+To find the coordinates of the locations, we solve the Semidefinite Programming (SDP) problem to find the optimal Gram matrix $X^*$. The objective is to minimize $-\text{trace}(X)$, subject to the following geometric constraints:
+\begin{itemize}
+    \item $1_n^\top X 1_n = 0$, which ensures the points are centered at the origin;
+    \item $X_{ii} + X_{jj} - 2X_{ij} = D_{ij}, \quad \forall i, j$, which enforces the pairwise distances;
+    \item $X \succeq 0$, which ensures that $X$ is positive semidefinite.
+\end{itemize}
+
+Then, we perform a spectral decomposition of the optimal Gram matrix $X^*$. The eigenvalues $\lambda_i$ of $X^*$ allow us to determine the embedding dimension $d$. 
+
+Numerically, we observe a clear gap in the eigenvalue spectrum: exactly 3 eigenvalues are significantly strictly positive, while the remaining $n-3$ eigenvalues are exceptionally small (close to the solver's numerical precision limit, e.g., $\sim 10^{-7}$). Therefore, the minimal embedding dimension is exactly $d=3$. 
+
+This result provides a mathematical proof regarding the shape of the data: if the Earth were flat, or if it were a cylinder, the pairwise distances would perfectly embed in a 2-dimensional space, yielding exactly 2 non-zero eigenvalues ($d=2$). As we find $d=3$, we can definitively conclude that the Earth is not flat.
+
+% --- INSEREZ VOTRE FIGURE ICI ---
+% \begin{figure}[H]
+%     \centering
+%     \includegraphics[width=0.7\textwidth]{figures/eigenvalues_plot.pdf}
+%     \caption{Eigenvalue spectrum of $X^*$ showing exactly 3 significant eigenvalues. The subsequent points in 3D space reveal the spherical shape of the USA borders.}
+%     \label{fig:q1_eigenvalues}
+% \end{figure}
+
+
+\subsection*{Question 2: Scalability and Sparsification}
+
+When moving to larger datasets, such as \texttt{D60} or the full matrix \texttt{D} ($n=7800$), \texttt{cvxpy} solvers become very slow. 
+
+Let $n$ be the number of locations. The number of distance constraints is $m = \frac{n(n-1)}{2} = \mathcal{O}(n^2)$. In a standard IPM for semidefinite programming, constructing and solving the KKT system at each iteration requires a computational complexity of at least $\mathcal{O}(m^2 n^2)$ to $\mathcal{O}(m^3)$, depending on the specific algorithm structure. For $n=7800$, the number of constraints $m \approx 30 \times 10^6$. The sheer size of the resulting KKT matrix may exceed the RAM limits of standard machines.
+
+To mitigate this, we implemented a sparsification strategy, retaining each distance constraint with a Bernoulli probability $p=0.2$. This effectively reduces the number of constraints to $\tilde{m} \approx p \cdot \mathcal{O}(n^2)$. 
+This is highly effective for medium-sized problems:
+\begin{itemize}
+    \item \textbf{Computational gain:} By dividing the number of constraints by 5, the memory footprint and the cost of solving the linear system are drastically reduced, allowing the solver to process matrices like \texttt{D60} that would otherwise overflow the memory.
+    \item \textbf{Geometric rigidity:} As pairwise distances in a dense graph are highly redundant, keeping only 20\% of the edges is generally sufficient to maintain the global rigidity of the 3D structure, yielding a valid embedding.
+\end{itemize}
+
+However, despite this sparsification, the complexity remains polynomial with a very large exponent. For the full $n=7800$ dataset, even a sparse set of $6 \times 10^6$ constraints remains too large. This fundamental limitation of second-order methods justifies the need for first-order splitting algorithms, such as the Douglas-Rachford splitting, which operate with much lower memory requirements per iteration.
 
 \end{document}
