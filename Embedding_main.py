@@ -50,18 +50,6 @@ def post_and_plot(X):
 
     return x,y,z
 
-with open('Distance_matrices.pkl', 'rb') as f:
-    Dproto, D60, D30, D15, D = pickle.load(f)
-
-Xproto = solve_SDP(Dproto)
-#post_and_plot(Xproto)
-
-# X60 = solve_SDP(D60)
-# post_and_plot(X60)
-
-# X30 = solve_SDP(D30)
-# post_and_plot(X30)
-
 def solve_SDP_Bernoulli_sparsification(D, p):
     n = len(D)
     col_ones = np.ones((n,1))
@@ -89,9 +77,80 @@ def solve_SDP_Bernoulli_sparsification(D, p):
 
     return X.value
 
-def solve_SDP_douglas_rachford(D, eps=1e-1, iter=100, maxiter = 100):
-    print("\nRunning Douglas-Rachford...")    
-    return 0
+def prox_g(Z): # projection on the PSD cone
+    eigvals, V = np.linalg.eigh(Z)
+    eigvals = np.maximum(eigvals, 0)
+    Z_proj = V @ np.diag(eigvals) @ V.T
+    return (Z_proj + Z_proj.T) / 2.0 # to ensure symmetry
+
+def prox_f(Z, D):
+    n = Z.shape[0]    
+    M = Z + np.eye(n)
+    J = np.eye(n) - np.ones((n, n)) / n 
+    M = J@M@J
+    
+    lam = np.zeros((n, n)) # initialize dual variables (Lagrange multipliers) to zero    
+    alpha = 1.0 / (4.0*n)
+    
+    # dual ascent on the dual problem
+    for _ in range(50):
+        Astar_lam = np.diag(np.sum(lam, axis=1)) - lam 
+        X = M - Astar_lam 
+        
+        A_X = np.zeros((n, n))
+        for i in range(n):
+            for j in range(n):
+                A_X[i, j] = X[i, i] + X[j, j] - 2 * X[i, j]
+        
+        lam = lam + alpha*(A_X - D)
+        
+    # we go back to the primal solution at the end of the dual ascent loop
+    Astar_lam = np.zeros((n, n))
+    for i in range(n):
+        somme_ligne = 0
+        for k in range(n):
+            somme_ligne += lam[i, k]
+        for j in range(n):
+            if i == j:
+                Astar_lam[i, j] = somme_ligne - lam[i, i]
+            else:
+                Astar_lam[i, j] = -lam[i, j]
+    
+    X = M - Astar_lam
+    
+    return J@X@J # to ensure that the solution is centered, which is crucial for post_and_plot which uses np.sqrt() on the eigenvalues
+
+def solve_SDP_douglas_rachford(D, eps=1e-4, maxiter=200):
+    print("\nRunning Douglas-Rachford...")
+    
+    n = D.shape[0]
+    Z = np.zeros((n, n))
+    X_k = np.zeros((n, n))
+    
+    for k in range(maxiter):
+        X_half = prox_f(Z, D)
+        Y = prox_g(2 * X_half - Z)
+        Z = Z + Y - X_half
+        
+        diff = np.linalg.norm(X_half - X_k, ord='fro')
+        if diff < eps and k > 0:
+            print(f"Convergence atteinte à l'itération {k} (diff = {diff:.6f})")
+            X_k = X_half
+            break
+        
+        if k % 10 == 0: # print diff every 10 iterations
+            print(f"Iter {k}/{maxiter} - Différence: {diff:.6f}")
+        
+        X_k = X_half
+
+    X_final = prox_g(X_k) # to ensure we end up in the PSD cone, which is crucial for post_and_plot which uses np.sqrt()
+    
+    # again to ensure non-negativity of eigenvalues, which is crucial for post_and_plot which uses np.sqrt()
+    w, V = np.linalg.eigh(X_final) 
+    w = np.maximum(w, 0.0)
+    X_final = V @ np.diag(w) @ V.T 
+    
+    return (X_final + X_final.T) / 2.0 # to ensure symmetry
 
 # fit a sphere to X,Y, and Z data points
 # returns the radius and center points of the best fit sphere.
@@ -116,9 +175,24 @@ def sphereFit(spX,spY,spZ):
 
     return radius, C[0], C[1], C[2]
 
+with open('Distance_matrices.pkl', 'rb') as f:
+    Dproto, D60, D30, D15, D = pickle.load(f)
+
+# Xproto = solve_SDP(Dproto)
+# post_and_plot(Xproto)
+
+# X60 = solve_SDP(D60)
+# post_and_plot(X60)
+
+# X30 = solve_SDP(D30)
+# post_and_plot(X30)
+
+X_dr = solve_SDP_douglas_rachford(Dproto, maxiter=200)
+correctX, correctY, correctZ = post_and_plot(X_dr)
+
 rcParams['font.family'] = 'serif'
 
-correctX, correctY, correctZ = post_and_plot(Xproto)
+correctX, correctY, correctZ = post_and_plot(X_dr)
 r, x0, y0, z0 = sphereFit(correctX,correctY,correctZ)
 
 u, v = np.mgrid[0:2*np.pi:20j, 0:np.pi:10j]
