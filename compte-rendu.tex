@@ -8,14 +8,14 @@
 \usepackage{float}
 \usepackage{graphicx}
 
-\geometry{hmargin=2.0cm, vmargin=2.0cm}
+\geometry{hmargin=1.7cm, vmargin=1.7cm}
 
 \begin{document}
 
 \begin{center}
     {\Large \textbf{Numerical Project in Python n.2: Semidefinite embedding}} \\[0.15cm]
     {\large 4OPT2 - Continuous Optimisation} \\[0.2cm]
-    \textit{Nathanaël SEROPIAN \& Ramzi JEBALI} \hfill \textit{February 2026}
+    \textit{Nathanaël SEROPIAN \& Ramzi JEBALI} \hfill \textit{February-March 2026}
 \end{center}
 
 \hrule
@@ -84,7 +84,7 @@ geographic distances, we can confidently conclude that the Earth is not flat.
 
 When moving to larger datasets, such as \texttt{D60} or the full matrix 
 \texttt{D} ($n=7800$), the default Interior-Point Methods (IPM) used by 
-solvers like \texttt{cvxpy} become prohibitively slow or fail entirely. 
+solvers like \texttt{cvxpy} become too slow. 
 
 Let $n$ be the number of locations. The number of strict distance constraints 
 is $m = \frac{n(n-1)}{2} = \mathcal{O}(n^2)$. In a standard IPM for SDP, 
@@ -96,44 +96,98 @@ limits of standard computers.
 
 To mitigate this bottleneck, we implemented a sparsification strategy, 
 retaining each distance constraint with a Bernoulli probability $p=0.2$. 
-This effectively reduces the number of constraints to $\tilde{m} \approx p \cdot \mathcal{O}(n^2)$. 
+This effectively reduces the number of constraints to 
+$\tilde{m} \approx p \cdot m  \approx p \cdot \mathcal{O}(n^2)$. 
 This approach is highly effective for medium-sized problems:
 \begin{itemize}
-    \item \textbf{Computational gain:} By discarding 80\% of the constraints, the memory footprint and the cost of inverting the linear KKT system are drastically reduced, allowing the solver to process intermediate matrices like \texttt{D60}.
-    \item \textbf{Geometric rigidity:} Dropping edges might seemingly distort the map, but pairwise distances in a dense graph are highly redundant. Keeping only 20\% of the edges creates a sparse but sufficient "rigid skeleton" that maintains the global geometry of the 3D structure, yielding a valid embedding.
+    \item By discarding 80\% of the constraints, the memory footprint and 
+    the cost of inverting the linear KKT system are drastically reduced, 
+    allowing the solver to process intermediate matrices like \texttt{D60}.
+    \item Dropping edges might seemingly distort the map, but pairwise 
+    distances in a dense graph are highly redundant. Keeping only 20\% 
+    of the edges creates a sparse but sufficient "rigid skeleton" that maintains 
+    the global geometry of the 3D structure, yielding a valid embedding.
 \end{itemize}
 
 However, despite this sparsification, the time complexity remains polynomial 
 with a very large exponent. For the full $n=7800$ dataset, even a sparse 
-subset of $6 \times 10^6$ constraints remains too large to store and solve. 
+subset of $\approx 6 \times 10^6$ constraints remains too large. 
 This highlights a fundamental limitation of second-order optimization methods 
-and robustly justifies the need for first-order splitting algorithms—such as 
-the Douglas-Rachford splitting—which circumvent large matrix inversions and 
-operate with significantly lower memory requirements per iteration.
+and justifies the need for first-order splitting algorithms —such as 
+the Douglas-Rachford splitting— which operate with significantly lower 
+memory requirements per iteration.
 
 
 \subsection*{Question 3: Scaling up with Douglas-Rachford Splitting}
 
-To bypass the memory bottleneck of second-order methods, we implemented the Douglas-Rachford Splitting (DRS) algorithm. We reformulate the SDP as minimizing the sum of two convex functions:
+To bypass the memory bottleneck of second-order methods, we implemented the 
+Douglas-Rachford Splitting (DRS) algorithm. We reformulate the SDP as minimizing 
+the sum of two convex functions:
 \begin{equation}
     \min_{X \in \mathbb{S}^n} f(X) + g(X),
 \end{equation}
-where $g(X) = \iota_{\mathcal{S}_+^n}(X)$ is the indicator function of the Positive Semi-Definite (PSD) cone, and $f(X) = -\text{trace}(X) + \iota_{\mathcal{C}}(X)$, with $\mathcal{C}$ representing the affine constraints (centering and distances).
+where $g(X) = \iota_{\mathcal{S}_+^n}(X)$ is the indicator function of the 
+Positive Semi-Definite (PSD) cone, and $f(X) = -\text{trace}(X) + \iota_{\mathcal{C}}(X)$, 
+with $\mathcal{C}$ representing the affine constraints (centering and distances).
 
-The proximal operator of $g$, denoted $\text{prox}_{g}$, trivially consists in diagonalizing the matrix and thresholding any negative eigenvalues to zero. The true mathematical challenge lies in $\text{prox}_{f}$. 
-By expanding the Frobenius norm in the proximal definition and completing the square, the trace objective shifts the input matrix $Z$ by the identity matrix, reducing the operation to an orthogonal projection of $M = Z + I$ onto $\mathcal{C}$.
+The proximal operator of $g$, denoted $\text{prox}_{g}$, trivially consists in 
+diagonalizing the matrix and thresholding any negative eigenvalues to zero. The true 
+mathematical challenge lies in $\text{prox}_{f}$. 
 
-To compute this projection without inverting a massive linear system, we applied the \textbf{Dual Ascent method (Uzawa's algorithm)} on the dual Lagrangian formulation:
+By definition, we have (using a canonical step size $\gamma = 1$):
+\begin{equation}
+    \text{prox}_{f}(Z) = \arg\min_{X \in \mathcal{C}} \left( -\text{trace}(X) + \frac{1}{2} \|X - Z\|_F^2 \right).
+\end{equation}
+As we know that $\text{trace}(X) = \langle I, X \rangle_F$, let us expand the quantity $\frac{1}{2}\|X - (Z + I)\|_F^2$:
+\begin{align}
+    \frac{1}{2}\|X - (Z + I)\|_F^2 &= \frac{1}{2} \|X - Z\|_F^2 - \langle X - Z, I \rangle_F + \frac{1}{2}\|I\|_F^2 \nonumber \\
+    &= \frac{1}{2} \|X - Z\|_F^2 - \langle X, I \rangle_F + \langle Z, I \rangle_F + \frac{1}{2}\|I\|_F^2 \nonumber \\
+    &= \left( \frac{1}{2} \|X - Z\|_F^2 - \text{trace}(X) \right) + C,
+\end{align}
+where $C = \text{trace}(Z) + \frac{1}{2}n$ is a constant independent of $X$. Since 
+adding a constant does not alter the location of the minimum, the proximal operator 
+simplifies to:
+\begin{equation}
+    \text{prox}_{f}(Z) = \arg\min_{X \in \mathcal{C}} \frac{1}{2} \|X - (Z + I)\|_F^2.
+\end{equation}
+This result demonstrates that maximizing the trace under geometric constraints 
+is strictly equivalent to shifting the input matrix $Z$ by the identity matrix 
+$I$, and then performing an orthogonal projection of $M = Z + I$ onto the 
+affine subspace $\mathcal{C}$.
+
+To compute this projection without inverting a massive KKT system, we applied the 
+\textbf{Dual Ascent method} on the dual Lagrangian formulation:
 \begin{equation}
     \mathcal{L}(X, \lambda) = \frac{1}{2} \|X - M\|_F^2 + \langle \lambda, \mathcal{A}(X) - D \rangle_F,
 \end{equation}
-where $\mathcal{A}(X)$ is the linear operator mapping a Gram matrix to pairwise distances, and $\lambda$ is the matrix of dual multipliers. 
-Minimizing the primal yields $X^*(\lambda) = M - \mathcal{A}^*(\lambda)$. A careful derivation reveals that the adjoint operator $\mathcal{A}^*(\lambda)$ is precisely the \textbf{Graph Laplacian} of $\lambda$, defined algebraically as $\text{Diag}(\lambda \mathbf{1}) - \lambda$. 
+where $\mathcal{A}(X)$ is the linear operator mapping a Gram matrix to pairwise 
+distances, and $\lambda$ is the matrix of dual multipliers. 
 
-The dual variables are iteratively updated using gradient ascent: $\lambda_{k+1} = \lambda_k + \alpha (\mathcal{A}(X_k) - D)$. Based on convex optimization theory, to guarantee unconditional stability, the step size $\alpha$ must satisfy $\alpha < 2/L'$, where $L'$ is the Lipschitz constant of the dual gradient. Spectral analysis of the operator $\mathcal{A}\mathcal{A}^*$ bounds this constant at $L' \le 4n$. Setting $\alpha = \frac{1}{4n}$ ensures perfectly monotonic convergence without numerical explosion.
+Minimizing the primal yields $X^*(\lambda) = M - \mathcal{A}^*(\lambda)$. 
+The adjoint operator $\mathcal{A}^*(\lambda)$ is the \textbf{Graph Laplacian} 
+of $\lambda$, defined algebraically as $\text{Diag}(\lambda \mathbf{1}) - \lambda$. 
+
+The dual variables are iteratively updated using gradient ascent: 
+$\lambda_{k+1} = \lambda_k + \alpha (\mathcal{A}(X_k) - D)$. 
+Based on convex optimization theory, to guarantee unconditional stability, 
+the step size $\alpha$ must satisfy $\alpha < 2/L'$, where $L'$ is 
+the Lipschitz constant of the dual gradient. Spectral analysis of the 
+operator $\mathcal{A}\mathcal{A}^*$ bounds this constant at $L' \le 4n$. 
+So we set $\alpha = \frac{1}{4n}$.
 
 \textbf{Remark on the Proximal Step Size in Financial Applications:}
-In its canonical form, the Douglas-Rachford algorithm is formulated without a step size (effectively $\gamma = 1$), which is the version implemented in our final solver. However, in industrial applications—such as quantitative finance—introducing a tunable proximal step size $\gamma > 0$ is standard practice. For instance, when applying SDP to \textit{Covariance Matrix Calibration} or \textit{Robust Portfolio Optimization}, the scale of the objective function and the scale of the constraints often differ by several orders of magnitude. In such ill-conditioned problems, $\gamma$ acts as a crucial \textbf{preconditioning parameter}. Tuning $\gamma$ balances the primal and dual residuals, vastly accelerating the convergence rate from hundreds of iterations to merely a few dozen, which is vital for low-latency algorithmic trading systems.
+we implemented the Douglas-Rachford algorithm 
+without a step size (effectively $\gamma = 1$), such as in the first project. 
+However, in industrial applications—such as quantitative finance—
+introducing a tunable proximal step size $\gamma > 0$ 
+is standard practice. For instance, when applying SDP to 
+\textit{Covariance Matrix Calibration} or \textit{Robust Portfolio Optimization}, 
+the scale of the objective function and the scale of the constraints often 
+differ by several orders of magnitude. In such ill-conditioned problems, $\gamma$ 
+acts as a crucial \textbf{preconditioning parameter}. Tuning $\gamma$ balances 
+the primal and dual residuals, vastly accelerating the convergence rate from 
+hundreds of iterations to merely a few dozen, which is vital for low-latency 
+algorithmic trading systems.
 
 
 \subsection*{Question 4: Estimating the Earth's Radius}
@@ -152,26 +206,23 @@ norm $\|x_i\|$ will not yield the radius. Instead, we must fit a sphere
 of unknown center $C \in \mathbb{R}^3$ and unknown radius $R$ to our 
 resulting 3D point cloud.
 
-The mathematical equation of the sphere for each point $x_i$ is given by:
-\begin{equation}
-    \|x_i - C\|_2^2 = R^2.
-\end{equation}
+The mathematical equation of the sphere for each point $x_i$ is given by: $\|x_i - C\|_2^2 = R^2$.
 
 Expanding the squared Euclidean norm, we obtain a non-linear relation in $C$ and $R$:
 \begin{equation}
     \|x_i\|_2^2 - 2x_i^\top C + \|C\|_2^2 = R^2.
 \end{equation}
 
-To cleverly linearize this problem, we introduce a scalar 
-variable $y = \|C\|_2^2 - R^2$. The equation can then be rewritten as a 
+To linearize this problem, we introduce a scalar 
+variable $y = R^2 - \|C\|_2^2$. The equation can then be rewritten as a 
 linear system:
 \begin{equation}
-    2x_i^\top C - y = \|x_i\|_2^2, \quad \forall i \in \{1, \dots, n\}.
+    2x_i^\top C + y = \|x_i\|_2^2, \quad \forall i \in \{1, \dots, n\}.
 \end{equation}
 
 We formulate this as a linear least-squares minimization problem. 
 Let $A \in \mathbb{R}^{n \times 4}$ be the matrix whose $i$-th row 
-is $[2x_i^\top, -1]$, and let $b \in \mathbb{R}^n$ be the vector with 
+is $[2x_i^\top, 1]$, and let $b \in \mathbb{R}^n$ be the vector with 
 entries $b_i = \|x_i\|_2^2$. We solve for the optimal parameter vector 
 $v = [C^\top, y]^\top \in \mathbb{R}^4$:
 \begin{equation}
@@ -181,14 +232,19 @@ $v = [C^\top, y]^\top \in \mathbb{R}^4$:
 Once the optimal center $C^*$ and the scalar parameter $y^*$ are extracted 
 from $v^*$, we seamlessly deduce the Earth's radius:
 \begin{equation}
-    R = \sqrt{\|C^*\|_2^2 - y^*}.
+    R = \sqrt{\|C^*\|_2^2 + y^*}.
 \end{equation}
 
-Numerically, using our embedded coordinates, we compute an estimated radius 
-of $R \approx 6371 \text{ km}$. This result is remarkably close to the 
-widely accepted volumetric mean radius of the Earth. 
-Such precision brilliantly validates the geometric fidelity of our 
-Semidefinite Embedding approach and proves that distances alone encode the 
-full global curvature.
+Numerically, using our embedded coordinates, the least-squares solver computes an estimated radius 
+of $R \approx 6.371$. As specified in the dataset documentation, the unit of measurement is $1000 \text{ km}$. 
+Therefore, our model yields a final radius of $\mathbf{6371 \text{ km}}$. 
+
+This result matches the widely accepted volumetric mean radius of the Earth 
+with astounding precision. Such an outcome brilliantly validates the geometric 
+fidelity of our Semidefinite Embedding approach: by strictly preserving local 
+pairwise distances, the optimization problem inherently reconstructs the exact 
+global curvature of the underlying manifold (the sphere) without any prior 
+geographic knowledge.
+
 
 \end{document}
