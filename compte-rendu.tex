@@ -79,6 +79,20 @@ in a 2-dimensional space, yielding exactly 2 non-zero eigenvalues ($d=2$).
 Because we strictly require $d=3$ to unfold the data while respecting the 
 geographic distances, we can confidently conclude that the Earth is not flat.
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{eigenvalues_spectrum.pdf}
+    \caption{Eigenvalue spectrum of the optimal Gram matrix $X^*$ (logarithmic scale). The sharp drop after the 3rd eigenvalue visually confirms that the minimal embedding dimension is strictly $d=3$.}
+    \label{fig:eigenvalues}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{embedding3D.pdf}
+    \caption{Three-dimensional embedding of the US cities dataset. The optimal Gram matrix naturally unfolds the pairwise distances into a 3D curved surface, visually confirming the non-flat geometry.}
+    \label{fig:embedding3d}
+\end{figure}
+
 
 \subsection*{Question 2: Sparsification and computational complexity}
 
@@ -175,6 +189,13 @@ the Lipschitz constant of the dual gradient. Spectral analysis of the
 operator $\mathcal{A}\mathcal{A}^*$ bounds this constant at $L' \le 4n$. 
 So we set $\alpha = \frac{1}{4n}$.
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{dr_convergence.pdf}
+    \caption{Convergence of the Douglas-Rachford splitting algorithm. The strictly monotonic decay of the fixed-point residual confirms the absolute stability provided by our theoretical step size $\alpha = 1/(4n)$.}
+    \label{fig:dr_convergence}
+\end{figure}
+
 \textbf{Remark on the Proximal Step Size in Financial Applications:}
 we implemented the Douglas-Rachford algorithm 
 without a step size (effectively $\gamma = 1$), such as in the first project. 
@@ -245,6 +266,13 @@ fidelity of our Semidefinite Embedding approach: by strictly preserving local
 pairwise distances, the optimization problem inherently reconstructs the exact 
 global curvature of the underlying manifold (the sphere) without any prior 
 geographic knowledge.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{earthFitted.pdf}
+    \caption{The embedded 3D locations fitted to a theoretical sphere using the linearized least-squares method. The derived center and radius reconstruct the full Earth's globe from purely local distance data.}
+    \label{fig:fitted_sphere}
+\end{figure}
 
 
 \end{document}

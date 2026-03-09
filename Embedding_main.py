@@ -46,8 +46,19 @@ def post_and_plot(X):
     ax.plot3D(x, y, z, 'C0')
 
     ax.axis('equal')
+    plt.savefig('embedding3D.pdf', format='pdf', bbox_inches='tight')
     plt.show()
 
+    plt.figure(figsize=(8, 5))
+    plt.plot(range(1, 16), v[:15], 'bo-', linewidth=2, markersize=8)
+    plt.yscale('log') # log scale for better visibility of the spectrum decay
+    plt.xlabel('eigenvalue index', fontsize=14)
+    plt.ylabel('eigenvalue (Log scale)', fontsize=14)
+    plt.title('Eigenvalue Spectrum of the Gram Matrix', fontsize=16)
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.savefig('eigenvalues_spectrum.pdf', format='pdf', bbox_inches='tight')
+    plt.show()
+    
     return x,y,z
 
 def solve_SDP_Bernoulli_sparsification(D, p):
@@ -127,12 +138,16 @@ def solve_SDP_douglas_rachford(D, eps=1e-4, maxiter=200):
     Z = np.zeros((n, n))
     X_k = np.zeros((n, n))
     
+    history_diff = []
+
     for k in range(maxiter):
         X_half = prox_f(Z, D)
         Y = prox_g(2 * X_half - Z)
         Z = Z + Y - X_half
         
         diff = np.linalg.norm(X_half - X_k, ord='fro')
+        history_diff.append(diff)
+
         if diff < eps and k > 0:
             print(f"Convergence atteinte à l'itération {k} (diff = {diff:.6f})")
             X_k = X_half
@@ -149,6 +164,16 @@ def solve_SDP_douglas_rachford(D, eps=1e-4, maxiter=200):
     w, V = np.linalg.eigh(X_final) 
     w = np.maximum(w, 0.0)
     X_final = V @ np.diag(w) @ V.T 
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(history_diff, 'b-', linewidth=2)
+    plt.yscale('log')
+    plt.xlabel('Iterations', fontsize=14)
+    plt.ylabel(r'$\|X_{k+1/2} - X_k\|_F$', fontsize=14)
+    plt.title('Douglas-Rachford Convergence', fontsize=16)
+    plt.grid(True, which="both", ls="--", alpha=0.5)
+    plt.savefig('dr_convergence.pdf', format='pdf', bbox_inches='tight')
+    plt.show()
     
     return (X_final + X_final.T) / 2.0 # to ensure symmetry
 
@@ -187,35 +212,47 @@ with open('Distance_matrices.pkl', 'rb') as f:
 # X30 = solve_SDP(D30)
 # post_and_plot(X30)
 
-X_dr = solve_SDP_douglas_rachford(Dproto, maxiter=200)
-correctX, correctY, correctZ = post_and_plot(X_dr)
+X = solve_SDP_douglas_rachford(D60, maxiter=200)
+correctX, correctY, correctZ = post_and_plot(X)
 
 rcParams['font.family'] = 'serif'
 
-correctX, correctY, correctZ = post_and_plot(X_dr)
 r, x0, y0, z0 = sphereFit(correctX,correctY,correctZ)
 
+r = float(r)
+print(f"\n=====================================")
+print(f"Estimation du rayon terrestre : {r:.4f} * 1000 km")
+print(f"Soit environ : {r * 1000:.0f} km")
+print(f"=====================================\n")
+
 u, v = np.mgrid[0:2*np.pi:20j, 0:np.pi:10j]
-x=np.cos(u)*np.sin(v)*r
-y=np.sin(u)*np.sin(v)*r
-z=np.cos(v)*r
+x = np.cos(u)*np.sin(v)*r
+y = np.sin(u)*np.sin(v)*r
+z = np.cos(v)*r
 x = x + x0
 y = y + y0
 z = z + z0
 
-# 3D plot of sphere
-fig = plt.figure()
+# 3D plot of the Earth sphere
+fig = plt.figure(figsize=(8, 8))
 ax = fig.add_subplot(111, projection='3d')
-ax.scatter(correctX, correctY, correctZ, zdir='z', s=20,
-c='b',rasterized=True)
-ax.plot_wireframe(x, y, z, color="r")
+
+ax.scatter(correctX, correctY, correctZ, zdir='z', s=20, c='b', rasterized=True, label='US Cities')
+
+ax.plot_wireframe(x, y, z, color="r", alpha=0.3, label='Fitted Earth Sphere')
+
 ax.set_aspect('equal')
-ax.set_xlim3d(-35, 35)
-ax.set_ylim3d(-35,35)
-ax.set_zlim3d(-70,0)
-ax.set_xlabel('$x$ (mm)',fontsize=16)
-ax.set_ylabel('\n$y$ (mm)',fontsize=16)
-zlabel = ax.set_zlabel('\n$z$ (mm)',fontsize=16)
+
+limit = np.ceil(r) + 1
+ax.set_xlim3d(-limit, limit)
+ax.set_ylim3d(-limit, limit)
+ax.set_zlim3d(-limit, limit)
+
+ax.set_xlabel('$x$ (1000 km)', fontsize=14, labelpad=10)
+ax.set_ylabel('$y$ (1000 km)', fontsize=14, labelpad=10)
+zlabel = ax.set_zlabel('$z$ (1000 km)', fontsize=14, labelpad=10)
+ax.set_title("3D Embedding and Earth Sphere Fitting", fontsize=16, pad=20)
+ax.legend()
+
+plt.savefig('earthFitted.pdf', format='pdf', dpi=300, bbox_extra_artists=[zlabel], bbox_inches='tight')
 plt.show()
-plt.savefig('steelBallFitted.pdf', format='pdf', dpi=300,
-bbox_extra_artists=[zlabel], bbox_inches='tight')
